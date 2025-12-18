@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumera Vault Analyzer</title>
+
+<style>
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #0b1020, #05070f);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #eaeaf0;
+}
+
+.card {
+  width: 92%;
+  max-width: 440px;
+  background: linear-gradient(160deg, #0f1630, #070b1a);
+  border-radius: 22px;
+  padding: 26px;
+  box-shadow:
+    0 0 0 1px rgba(120,140,255,0.15),
+    0 30px 80px rgba(0,0,0,0.9);
+}
+
+h1 {
+  text-align: center;
+  color: #9aa7ff;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.subtitle {
+  text-align: center;
+  font-size: 13px;
+  color: #9aa0c7;
+  margin-bottom: 22px;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  border: none;
+  font-size: 16px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #6b7cff, #9aa7ff);
+  color: #05070f;
+}
+
+.section {
+  margin-top: 18px;
+}
+
+.label {
+  font-size: 12px;
+  color: #9aa0c7;
+}
+
+.value {
+  font-size: 14px;
+  word-break: break-all;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.box {
+  background: linear-gradient(145deg, #0c1228, #080c1d);
+  border-radius: 14px;
+  padding: 14px 10px;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px rgba(120,140,255,0.1);
+}
+
+.box div:last-child {
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.status {
+  font-size: 13px;
+  color: #7fd7ff;
+  margin-top: 14px;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <h1>Lumera Vault</h1>
+  <div class="subtitle">Wallet Intelligence Dashboard</div>
+
+  <button onclick="connect()">Analyze Wallet</button>
+
+  <div id="content" style="display:none">
+
+    <div class="section">
+      <div class="label">Wallet Address</div>
+      <div class="value" id="address"></div>
+    </div>
+
+    <div class="section">
+      <div class="label">LUME Balance</div>
+      <div class="value"><span id="balance">0</span> LUME</div>
+    </div>
+
+    <div class="grid">
+      <div class="box">
+        <div class="label">Vault Tier</div>
+        <div id="tier">—</div>
+      </div>
+      <div class="box">
+        <div class="label">Est. APR</div>
+        <div id="apr">—</div>
+      </div>
+      <div class="box">
+        <div class="label">Lock Period</div>
+        <div id="lock">—</div>
+      </div>
+      <div class="box">
+        <div class="label">Staking Power</div>
+        <div id="power">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+</div>
+
+<script>
+const CHAIN_ID = "lumera-mainnet-1";
+const LCD = "https://lcd.lumera.io";
+const DENOM = "ulume";
+const DECIMALS = 6;
+
+async function connect() {
+  if (!window.keplr) {
+    alert("Open this page inside the Keplr browser");
+    return;
+  }
+
+  try {
+    setStatus("Connecting wallet…");
+
+    await window.keplr.enable(CHAIN_ID);
+    const signer = window.keplr.getOfflineSignerOnlyAmino(CHAIN_ID);
+    const [{ address }] = await signer.getAccounts();
+
+    document.getElementById("address").innerText = address;
+
+    const res = await fetch(`${LCD}/cosmos/bank/v1beta1/balances/${address}`);
+    const data = await res.json();
+
+    const coin = data.balances.find(c => c.denom === DENOM);
+    const balance = coin ? Number(coin.amount) / 10 ** DECIMALS : 0;
+
+    document.getElementById("balance").innerText = balance.toFixed(4);
+    analyzeVault(balance);
+
+    document.getElementById("content").style.display = "block";
+    setStatus("Vault analysis complete");
+
+  } catch (e) {
+    console.error(e);
+    setStatus("Connection failed");
+  }
+}
+
+function analyzeVault(balance) {
+  let tier, apr, lock;
+
+  if (balance < 50) {
+    tier = "Bronze";
+    apr = "8.5%";
+    lock = "7 days";
+  } else if (balance < 200) {
+    tier = "Silver";
+    apr = "12.4%";
+    lock = "14 days";
+  } else {
+    tier = "Gold";
+    apr = "18.9%";
+    lock = "30 days";
+  }
+
+  document.getElementById("tier").innerText = tier;
+  document.getElementById("apr").innerText = apr;
+  document.getElementById("lock").innerText = lock;
+  document.getElementById("power").innerText = (balance * 1.37).toFixed(2);
+}
+
+function setStatus(msg) {
+  document.getElementById("status").innerText = msg;
+}
+</script>
+
+</body>
+</html>
